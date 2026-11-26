@@ -48,6 +48,6 @@ export const adminConfiguracaoService = {
       return;
     }
 
-    await setDoc(doc(db, "configuracao-admin", "geral"), configuracao);
+    await setDoc(doc(db, "configuracao", "geral"), configuracao);
   },
 };

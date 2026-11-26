@@ -1,349 +1,455 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  ArrowUpDown,
-  Calendar,
-  ExternalLink,
-  Heart,
-  KeyRound,
   LogOut,
-  MapPin,
-  QrCode,
+  ExternalLink,
+  Undo2,
+  MessageSquareHeart,
+  Phone,
+  UserCheck,
+  Search,
+  Trash2,
+  Pencil,
+  Plus,
+  Users,
+  Gift,
+  ArrowUpDown,
+  Settings,
+  CheckCircle2,
+  FileSpreadsheet,
 } from "lucide-react";
-import { CardProduto } from "@/shared/components/cards/CardProduto";
-import { ModalReserva } from "@/shared/components/modals/ModalReserva";
-import { ModalPix } from "@/shared/components/modals/ModalPix";
-import { Produto } from "@/core/entities/produto";
-import { Visitante } from "@/core/entities/visitante";
 import { CATEGORIAS_PRODUTO } from "@/core/entities/produto-categoria";
-import { AdminConfiguracao } from "@/core/entities/admin-configuracao";
-import { siteResource } from "@/core/resources/site";
-import { modalPixResource } from "@/core/resources/modal-pix.resource";
-import { produtoService } from "@/core/services/produto.service";
-import { visitanteService } from "@/core/services/visitante.service";
-import {
-  CONFIGURACAO_PADRAO,
-  adminConfiguracaoService,
-} from "@/core/services/admin-configuracao.service";
+import { adminResource } from "@/core/resources/admin";
+import { ModalProdutoForm } from "@/shared/components/modals/ModalProdutoForm";
+import { ModalImportacaoProdutos } from "@/shared/components/modals/ModalImportacaoProdutos";
 import { AplicadorTemaSite } from "@/shared/components/AplicadorTemaSite";
+import { AdminLogin } from "./components/AdminLogin";
+import { TabAdminVisitantes } from "./components/tabs/TabAdminVisitantes";
+import { TabAdminConfiguracao } from "./components/tabs/TabAdminConfiguracao";
+import {
+  useAdmin,
+  FiltroStatus,
+  OpcaoOrdenacao,
+} from "./hooks/useAdmin";
 
-type OpcaoOrdenacao = "padrao" | "preco-asc" | "preco-desc";
+export default function AdminPage() {
+  const {
+    isCheckingAuth,
+    isAuthenticated,
+    handleLoginSuccess,
+    handleLogout,
+    abaAtiva,
+    setAbaAtiva,
+    isLoading,
+    mensagemToast,
+    itens,
+    configuracao,
+    itensReservados,
+    itensDisponiveis,
+    valorTotalReservado,
+    itensFiltrados,
+    filtroStatus,
+    setFiltroStatus,
+    filtroCategoria,
+    setFiltroCategoria,
+    ordenacao,
+    setOrdenacao,
+    busca,
+    setBusca,
+    isFormOpen,
+    editandoProduto,
+    handleAbrirNovoProduto,
+    handleAbrirEditarProduto,
+    handleFecharForm,
+    handleSaveProduto,
+    modalImportacaoAberto,
+    setModalImportacaoAberto,
+    handleImportarEmLote,
+    confirmandoLiberacaoId,
+    handleLiberarReserva,
+    confirmandoExclusaoId,
+    handleExcluirProduto,
+    handleConfiguracaoSalva,
+    formatarPreco,
+    obterNomeCategoria,
+  } = useAdmin();
 
-export default function Home() {
-  const [produtos, setProdutos] = useState<Produto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [produtoSelecionado, setProdutoSelecionado] = useState<Produto | null>(
-    null
-  );
-  const [isViewLinksOnly, setIsViewLinksOnly] = useState(false);
-  const [isPixOpen, setIsPixOpen] = useState(false);
-  const [visitante, setVisitante] = useState<Visitante | null>(null);
-  const [configuracao, setConfiguracao] =
-    useState<AdminConfiguracao>(CONFIGURACAO_PADRAO);
-  const [filtroAtivo, setFiltroAtivo] = useState<string>("todos");
-  const [isOnlyAvailable, setIsOnlyAvailable] = useState(false);
-  const [ordenacao, setOrdenacao] = useState<OpcaoOrdenacao>("padrao");
+  if (isCheckingAuth) {
+    return <main className="min-h-screen bg-page" />;
+  }
 
-  useEffect(() => {
-    const visitanteSalvo = localStorage.getItem("cha_visitante");
-    if (visitanteSalvo) setVisitante(JSON.parse(visitanteSalvo));
+  if (!isAuthenticated) {
+    return <AdminLogin onSuccess={handleLoginSuccess} />;
+  }
 
-    Promise.all([
-      produtoService.obterTodos(),
-      adminConfiguracaoService.obter(),
-    ])
-      .then(([produtosCarregados, configuracaoCarregada]) => {
-        setProdutos(produtosCarregados);
-        setConfiguracao(configuracaoCarregada);
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  const handleLogin = async (nome: string, telefone: string) => {
-    const visitanteSalvo = await visitanteService.incluir(nome, telefone);
-    localStorage.setItem("cha_visitante", JSON.stringify(visitanteSalvo));
-    setVisitante(visitanteSalvo);
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("cha_visitante");
-    setVisitante(null);
-    if (filtroAtivo === "meus") setFiltroAtivo("todos");
-  };
-
-  const handleConfirmReserve = async (produtoId: string, mensagem: string) => {
-    if (!visitante) return;
-
-    await produtoService.reservar(produtoId, visitante.id, mensagem);
-    setProdutos((prev) =>
-      prev.map((item) =>
-        item.id === produtoId
-          ? { ...item, visitanteId: visitante.id, mensagemReserva: mensagem }
-          : item
-      )
-    );
-  };
-
-  const handleRemoverReserva = async (produtoId: string) => {
-    await produtoService.desfazerReserva(produtoId);
-    setProdutos((prev) =>
-      prev.map((item) =>
-        item.id === produtoId
-          ? { ...item, visitanteId: null, mensagemReserva: "" }
-          : item
-      )
-    );
-  };
-
-  const handleAbrirReserva = (produto: Produto) => {
-    setIsViewLinksOnly(false);
-    setProdutoSelecionado(produto);
-  };
-
-  const handleAbrirLinks = (produto: Produto) => {
-    setIsViewLinksOnly(true);
-    setProdutoSelecionado(produto);
-  };
-
-  const handleCloseModal = () => {
-    setProdutoSelecionado(null);
-    setIsViewLinksOnly(false);
-  };
-
-  const totalProdutos = produtos.length;
-
-  const categoriasDisponiveis = CATEGORIAS_PRODUTO.filter((categoria) =>
-    produtos.some((produto) => produto.categoriaId === categoria.id)
-  );
-
-  const quantidadeMinhasReservas = visitante
-    ? produtos.filter((produto) => produto.visitanteId === visitante.id).length
-    : 0;
-
-  const filtroAtual =
-    filtroAtivo === "meus" && quantidadeMinhasReservas === 0
-      ? "todos"
-      : filtroAtivo;
-
-  const produtosExibidos = produtos
-    .filter((produto) => {
-      if (filtroAtual === "meus") return produto.visitanteId === visitante?.id;
-      if (isOnlyAvailable && Boolean(produto.visitanteId)) return false;
-      if (filtroAtual !== "todos") return produto.categoriaId === filtroAtual;
-      return true;
-    })
-    .sort((a, b) => {
-      if (ordenacao === "preco-asc") return a.preco - b.preco;
-      if (ordenacao === "preco-desc") return b.preco - a.preco;
-      return 0;
-    });
+  const { painel } = adminResource;
 
   return (
-    <main className="min-h-screen bg-page text-ink pb-24">
-      {/* Barra superior do convidado logado */}
-      {visitante && (
-        <div className="max-w-5xl mx-auto px-6 pt-4 flex justify-end">
-          <div className="inline-flex items-center gap-3 bg-surface border border-border px-3.5 py-1.5 rounded-full text-xs text-ink-muted shadow-2xs">
-            <span className="font-medium text-ink">
-              {siteResource.autenticacao.saudacao(visitante.nome)}
-            </span>
-            <button
-              onClick={handleLogout}
-              className="text-ink-muted hover:text-danger flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              {siteResource.autenticacao.botaoSair}
-            </button>
-          </div>
+    <main className="min-h-screen bg-page text-ink pb-20">
+      {/* Toast de feedback */}
+      {mensagemToast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-ink text-surface px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-accent" />
+          {mensagemToast}
         </div>
       )}
 
       {/* Cabeçalho */}
-      <header className="max-w-2xl mx-auto pt-10 pb-10 px-6 text-center">
-        <div className="w-36 h-36 mx-auto rounded-full overflow-hidden ring-4 ring-surface shadow-md mb-6">
-          <img
-            src={configuracao.urlFotoCasal || siteResource.fotoCasal}
-            alt={configuracao.nomeCasal}
-            className="w-full h-full object-cover"
-          />
-        </div>
-
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-widest text-primary mb-2">
-          <Heart className="w-3.5 h-3.5 fill-primary" />
-          {configuracao.tituloEvento}
-        </span>
-
-        <h1 className="text-3xl sm:text-4xl font-serif font-semibold text-ink">
-          {configuracao.nomeCasal}
-        </h1>
-
-        <p className="mt-3 text-ink-muted text-sm sm:text-base leading-relaxed">
-          {configuracao.mensagemBoasVindas}
-        </p>
-
-        {/* Informações do Evento (Data e Local) */}
-        <div className="mt-6 bg-surface border border-border rounded-2xl p-4 inline-flex flex-col sm:flex-row items-center gap-3 sm:gap-6 text-left shadow-2xs">
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-ink">
-            <Calendar className="w-4 h-4 text-primary shrink-0" />
-            <span className="font-medium">{configuracao.dataEvento}</span>
+      <header className="bg-surface border-b border-border">
+        <div className="max-w-5xl mx-auto px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span className="text-xs font-medium uppercase tracking-wider text-primary">
+              {configuracao.nomeCasal} • {configuracao.tituloEvento}
+            </span>
+            <h1 className="text-2xl font-serif font-semibold text-ink">
+              {painel.titulo}
+            </h1>
+            <p className="text-xs text-ink-muted mt-0.5">{painel.subtitulo}</p>
           </div>
 
-          <span className="hidden sm:block w-px h-5 bg-border" />
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Link
+              href="/"
+              className="px-3.5 py-2 rounded-xl border border-border text-xs font-medium text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              {painel.botaoVerSite}
+            </Link>
 
-          <a
-            href={configuracao.urlMapa}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2.5 text-xs sm:text-sm text-ink hover:text-primary transition-colors group"
-          >
-            <MapPin className="w-4 h-4 text-primary shrink-0" />
-            <span>
-              <strong className="font-medium">{configuracao.nomeLocal}</strong>{" "}
-              <span className="text-ink-muted group-hover:text-primary">
-                ({configuracao.endereco})
-              </span>
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-ink-muted group-hover:text-primary shrink-0" />
-          </a>
-        </div>
+            <button
+              type="button"
+              onClick={() => setModalImportacaoAberto(true)}
+              className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-page text-ink text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-primary" />
+              {painel.botaoImportarCsv}
+            </button>
 
-        {/* Botão de Presente via Pix */}
-        <div className="mt-4">
-          <button
-            onClick={() => setIsPixOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-soft text-accent hover:bg-accent hover:text-white text-xs font-medium transition-colors cursor-pointer"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            {modalPixResource.rotuloBotao}
-          </button>
+            <button
+              onClick={handleAbrirNovoProduto}
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {painel.botaoNovoProduto}
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="px-3 py-2 rounded-xl text-xs font-medium text-ink-muted hover:text-danger flex items-center gap-1 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {painel.botaoSair}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Filtros, Ordenação e Lista de Presentes */}
-      <section className="max-w-5xl mx-auto px-6">
-        {!isLoading && totalProdutos > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div className="flex items-center gap-3 flex-wrap">
-              <select
-                value={filtroAtual}
-                onChange={(e) => setFiltroAtivo(e.target.value)}
-                className="bg-surface border border-border rounded-full px-4 py-1.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-              >
-                <option value="todos">
-                  {siteResource.rotulos.filtroTodos}
-                </option>
-                {quantidadeMinhasReservas > 0 && (
-                  <option value="meus">
-                    {siteResource.rotulos.filtroMinhasReservas(
-                      quantidadeMinhasReservas
-                    )}
-                  </option>
-                )}
-                {categoriasDisponiveis.map((categoria) => (
-                  <option key={categoria.id} value={categoria.id}>
-                    {categoria.nome}
-                  </option>
-                ))}
-              </select>
-
-              {filtroAtual !== "meus" && (
-                <label className="inline-flex items-center gap-2 text-xs text-ink-muted hover:text-ink cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={isOnlyAvailable}
-                    onChange={(e) => setIsOnlyAvailable(e.target.checked)}
-                    className="rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary"
-                  />
-                  {siteResource.rotulos.apenasDisponiveis}
-                </label>
-              )}
-            </div>
-
-            <div className="relative shrink-0">
-              <ArrowUpDown className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                value={ordenacao}
-                onChange={(e) =>
-                  setOrdenacao(e.target.value as OpcaoOrdenacao)
-                }
-                className="appearance-none bg-surface border border-border rounded-full pl-8 pr-4 py-1.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-              >
-                <option value="padrao">
-                  {siteResource.rotulos.ordenarPadrao}
-                </option>
-                <option value="preco-asc">
-                  {siteResource.rotulos.ordenarMenorPreco}
-                </option>
-                <option value="preco-desc">
-                  {siteResource.rotulos.ordenarMaiorPreco}
-                </option>
-              </select>
-            </div>
+      <section className="max-w-5xl mx-auto px-6 pt-8">
+        {/* KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="bg-surface border border-border rounded-2xl p-4">
+            <span className="text-xs text-ink-muted">
+              {painel.estatisticas.total}
+            </span>
+            <p className="text-2xl font-bold text-ink mt-1">{itens.length}</p>
           </div>
-        )}
+          <div className="bg-surface border border-border rounded-2xl p-4">
+            <span className="text-xs text-ink-muted">
+              {painel.estatisticas.reservados}
+            </span>
+            <p className="text-2xl font-bold text-primary mt-1">
+              {itensReservados.length}
+            </p>
+          </div>
+          <div className="bg-surface border border-border rounded-2xl p-4">
+            <span className="text-xs text-ink-muted">
+              {painel.estatisticas.disponiveis}
+            </span>
+            <p className="text-2xl font-bold text-accent mt-1">
+              {itensDisponiveis.length}
+            </p>
+          </div>
+          <div className="bg-surface border border-border rounded-2xl p-4">
+            <span className="text-xs text-ink-muted">
+              {painel.estatisticas.valorTotalReservado}
+            </span>
+            <p className="text-xl sm:text-2xl font-bold text-ink mt-1">
+              {formatarPreco(valorTotalReservado)}
+            </p>
+          </div>
+        </div>
 
+        {/* Navegação por Abas */}
+        <div className="flex items-center gap-2 border-b border-border mb-6 overflow-x-auto">
+          <button
+            onClick={() => setAbaAtiva("produtos")}
+            className={`px-4 py-2.5 text-xs font-medium flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+              abaAtiva === "produtos"
+                ? "border-primary text-primary"
+                : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            <Gift className="w-4 h-4" />
+            Presentes ({itens.length})
+          </button>
+
+          <button
+            onClick={() => setAbaAtiva("visitantes")}
+            className={`px-4 py-2.5 text-xs font-medium flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+              abaAtiva === "visitantes"
+                ? "border-primary text-primary"
+                : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Convidados & Recados ({itensReservados.length})
+          </button>
+
+          <button
+            onClick={() => setAbaAtiva("configuracoes")}
+            className={`px-4 py-2.5 text-xs font-medium flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+              abaAtiva === "configuracoes"
+                ? "border-primary text-primary"
+                : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+            Configurações & Pix
+          </button>
+        </div>
+
+        {/* Conteúdo das Abas */}
         {isLoading ? (
           <p className="text-center text-sm text-ink-muted py-12">
-            Carregando lista de presentes...
+            Carregando painel...
           </p>
-        ) : produtosExibidos.length === 0 ? (
-          <p className="text-center text-sm text-ink-muted py-12">
-            {siteResource.rotulos.filtroVazio}
-          </p>
+        ) : abaAtiva === "visitantes" ? (
+          <TabAdminVisitantes itens={itens} />
+        ) : abaAtiva === "configuracoes" ? (
+          <TabAdminConfiguracao
+            configuracaoInicial={configuracao}
+            onSaved={handleConfiguracaoSalva}
+          />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {produtosExibidos.map((produto) => (
-              <CardProduto
-                key={produto.id}
-                produto={produto}
-                currentVisitanteId={visitante?.id}
-                onReservar={handleAbrirReserva}
-                onRemoverReserva={handleRemoverReserva}
-                onVerLinks={handleAbrirLinks}
-              />
-            ))}
-          </div>
+          <>
+            {/* Barra de Filtros, Categoria, Ordenação e Busca */}
+            <div className="flex flex-col gap-3 mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  {(["todos", "reservados", "disponiveis"] as FiltroStatus[]).map(
+                    (status) => (
+                      <button
+                        key={status}
+                        onClick={() => setFiltroStatus(status)}
+                        className={`px-4 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                          filtroStatus === status
+                            ? "bg-ink text-surface"
+                            : "bg-surface border border-border text-ink-muted hover:text-ink"
+                        }`}
+                      >
+                        {painel.filtros[status]}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder={painel.placeholderBusca}
+                    className="w-full pl-9 pr-3.5 py-2 rounded-full bg-surface border border-border text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <select
+                  value={filtroCategoria}
+                  onChange={(e) => setFiltroCategoria(e.target.value)}
+                  className="bg-surface border border-border rounded-full px-4 py-1.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                >
+                  <option value="todas">Todas as categorias</option>
+                  {CATEGORIAS_PRODUTO.map((categoria) => (
+                    <option key={categoria.id} value={categoria.id}>
+                      {categoria.nome}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="relative">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    value={ordenacao}
+                    onChange={(e) =>
+                      setOrdenacao(e.target.value as OpcaoOrdenacao)
+                    }
+                    className="appearance-none bg-surface border border-border rounded-full pl-8 pr-4 py-1.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                  >
+                    <option value="padrao">Ordenar: Padrão</option>
+                    <option value="titulo">Nome (A-Z)</option>
+                    <option value="preco-asc">Menor preço</option>
+                    <option value="preco-desc">Maior preço</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Lista de Presentes */}
+            {itensFiltrados.length === 0 ? (
+              <p className="text-center text-sm text-ink-muted py-12">
+                {painel.tabela.vazio}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {itensFiltrados.map((item) => {
+                  const isReserved = Boolean(item.visitanteId);
+                  const whatsappLimpo = item.visitante?.telefone.replace(
+                    /\D/g,
+                    ""
+                  );
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row gap-4 justify-between shadow-2xs"
+                    >
+                      <div className="flex gap-4 flex-1">
+                        <img
+                          src={item.urlImagem}
+                          alt={item.titulo}
+                          className="w-20 h-20 rounded-xl object-cover border border-border shrink-0 bg-page"
+                        />
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-page border border-border text-ink-muted">
+                              {obterNomeCategoria(item.categoriaId)}
+                            </span>
+                            <span
+                              className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full ${
+                                isReserved
+                                  ? "bg-primary/15 text-primary"
+                                  : "bg-accent-soft text-accent"
+                              }`}
+                            >
+                              {isReserved ? "Reservado" : "Disponível"}
+                            </span>
+                          </div>
+
+                          <h3 className="text-base font-semibold text-ink mt-1.5">
+                            {item.titulo}
+                          </h3>
+                          <p className="text-xs text-ink-muted line-clamp-1 mt-0.5">
+                            {item.descricao}
+                          </p>
+                          <p className="text-sm font-bold text-ink mt-1.5">
+                            {formatarPreco(item.preco)}
+                          </p>
+
+                          {isReserved && (
+                            <div className="mt-3 p-3 rounded-xl bg-page/80 border border-border/80 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-ink flex items-center gap-1.5">
+                                  <UserCheck className="w-3.5 h-3.5 text-primary" />
+                                  {painel.tabela.reservadoPor}{" "}
+                                  <strong>
+                                    {item.visitante?.nome || "Convidado"}
+                                  </strong>
+                                </span>
+
+                                {whatsappLimpo && (
+                                  <a
+                                    href={`https://wa.me/55${whatsappLimpo}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
+                                  >
+                                    <Phone className="w-3 h-3" />
+                                    {item.visitante?.telefone}
+                                  </a>
+                                )}
+                              </div>
+
+                              <p className="text-xs text-ink-muted flex items-start gap-1.5 italic">
+                                <MessageSquareHeart className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                                <span>
+                                  {item.mensagemReserva
+                                    ? `"${item.mensagemReserva}"`
+                                    : painel.tabela.semMensagem}
+                                </span>
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex md:flex-col justify-end items-end gap-2 shrink-0 border-t md:border-t-0 pt-3 md:pt-0 border-border/60">
+                        <button
+                          onClick={() => handleAbrirEditarProduto(item)}
+                          className="px-3 py-1.5 rounded-xl border border-border text-xs font-medium text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          {painel.tabela.editar}
+                        </button>
+
+                        {isReserved ? (
+                          <button
+                            onClick={() => handleLiberarReserva(item.id)}
+                            className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              confirmandoLiberacaoId === item.id
+                                ? "bg-danger text-white border-danger"
+                                : "border-primary/40 text-primary hover:bg-primary/10"
+                            }`}
+                          >
+                            <Undo2 className="w-3.5 h-3.5" />
+                            {confirmandoLiberacaoId === item.id
+                              ? painel.tabela.confirmarLiberacao
+                              : painel.tabela.liberarReserva}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleExcluirProduto(item)}
+                            className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              confirmandoExclusaoId === item.id
+                                ? "bg-danger text-white border-danger"
+                                : "border-border text-ink-muted hover:text-danger hover:border-danger/40"
+                            }`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            {confirmandoExclusaoId === item.id
+                              ? painel.tabela.confirmarExclusao
+                              : painel.tabela.excluir}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
 
-      {/* Modais */}
-      <ModalReserva
-        produto={produtoSelecionado}
-        visitante={visitante}
-        initialShowLinks={isViewLinksOnly}
-        onClose={handleCloseModal}
-        onLogin={handleLogin}
-        onConfirm={handleConfirmReserve}
+      <ModalProdutoForm
+        isOpen={isFormOpen}
+        editandoProduto={editandoProduto}
+        onClose={handleFecharForm}
+        onSave={handleSaveProduto}
       />
-
-      <ModalPix
-        isOpen={isPixOpen}
-        configuracao={configuracao}
-        onClose={() => setIsPixOpen(false)}
+      <ModalImportacaoProdutos
+        isOpen={modalImportacaoAberto}
+        onClose={() => setModalImportacaoAberto(false)}
+        onImportar={handleImportarEmLote}
       />
-
       <AplicadorTemaSite
         corPrimaria={configuracao.corPrimaria}
         fontePrincipal={configuracao.fontePrincipal}
       />
-
-      {/* Rodapé discreto */}
-      <footer className="max-w-5xl mx-auto px-6 mt-20 pt-8 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-muted">
-        <p className="flex items-center gap-1.5">
-          {siteResource.rodape.mensagem}
-          <Heart className="w-3.5 h-3.5 text-primary fill-primary" />
-        </p>
-
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1.5 text-ink-muted/70 hover:text-ink transition-colors"
-        >
-          <KeyRound className="w-3 h-3" />
-          {siteResource.rodape.linkAdmin}
-        </Link>
-      </footer>
     </main>
   );
 }
