@@ -61,67 +61,63 @@ export function resolverCategoriaId(valorPlanilha: string): {
   return { categoriaId: CATEGORIAS_PRODUTO[0].id, reconhecida: false };
 }
 
+export function baixarPlanilhaModeloLinksXlsx() {
+  const wb = XLSX.utils.book_new();
+  const dadosExemplo = [
+    {
+      Titulo: "Jogo de Panelas Tramontina",
+      LojaNome: "Amazon",
+      LojaLink: "https://www.amazon.com.br/exemplo",
+    },
+    {
+      Titulo: "Jogo de Panelas Tramontina",
+      LojaNome: "Magazine Luiza",
+      LojaLink: "https://www.magazineluiza.com.br/exemplo",
+    },
+  ];
+
+  const ws = XLSX.utils.json_to_sheet(dadosExemplo);
+  XLSX.utils.book_append_sheet(wb, ws, "Links");
+  XLSX.writeFile(wb, "modelo-atualizacao-links.xlsx");
+}
 export function baixarPlanilhaModeloXlsx() {
   const wb = XLSX.utils.book_new();
 
-  // Aba 1: Presentes
-  const dadosPresentes = [
+  const abaPresentes = [
     {
-      titulo: "Jogo de Panelas Antiaderente 5 Peças",
-      categoria: CATEGORIAS_PRODUTO[0]?.nome || "Cozinha",
-      preco: 289.9,
-      url_imagem: "https://exemplo.com/foto-panela.jpg",
-      descricao: "Cor grafite com tampas de vidro",
-    },
-    {
-      titulo: "Cafeteira Elétrica Inox",
-      categoria: CATEGORIAS_PRODUTO[0]?.nome || "Cozinha",
-      preco: 179.0,
-      url_imagem: "https://exemplo.com/foto-cafeteira.jpg",
-      descricao: "Jarra de 1,5L - 110v",
+      titulo: "Jogo de Panelas Tramontina",
+      descricao: "Jogo antiaderente com 5 peças",
+      preco: 299.9,
+      categoria: "Cozinha",
+      url_imagem: "https://exemplo.com/panelas.jpg",
     },
   ];
-  const wsPresentes = XLSX.utils.json_to_sheet(dadosPresentes);
-  wsPresentes["!cols"] = [
-    { wch: 38 },
-    { wch: 22 },
-    { wch: 12 },
-    { wch: 42 },
-    { wch: 35 },
-  ];
-  XLSX.utils.book_append_sheet(wb, wsPresentes, "Presentes");
 
-  // Aba 2: Links (N links por Titulo)
-  const dadosLinks = [
+  const abaLinks = [
     {
-      Titulo: "Jogo de Panelas Antiaderente 5 Peças",
+      Titulo: "Jogo de Panelas Tramontina",
       LojaNome: "Amazon",
-      LojaLink: "https://www.amazon.com.br/exemplo-panela",
+      LojaLink: "https://www.amazon.com.br/exemplo",
     },
     {
-      Titulo: "Jogo de Panelas Antiaderente 5 Peças",
-      LojaNome: "Mercado Livre",
-      LojaLink: "https://www.mercadolivre.com.br/exemplo-panela",
-    },
-    {
-      Titulo: "Cafeteira Elétrica Inox",
+      Titulo: "Jogo de Panelas Tramontina",
       LojaNome: "Magazine Luiza",
-      LojaLink: "https://www.magazineluiza.com.br/exemplo-cafeteira",
+      LojaLink: "https://www.magazineluiza.com.br/exemplo",
     },
   ];
-  const wsLinks = XLSX.utils.json_to_sheet(dadosLinks);
-  wsLinks["!cols"] = [{ wch: 38 }, { wch: 22 }, { wch: 48 }];
-  XLSX.utils.book_append_sheet(wb, wsLinks, "Links");
 
-  // Aba 3: Referência de Categorias Válidas
-  const dadosCategorias = CATEGORIAS_PRODUTO.map((cat) => ({
-    Categorias_Aceitas: cat.nome,
-  }));
-  const wsCategorias = XLSX.utils.json_to_sheet(dadosCategorias);
-  wsCategorias["!cols"] = [{ wch: 30 }];
-  XLSX.utils.book_append_sheet(wb, wsCategorias, "Categorias_Validas");
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(abaPresentes),
+    "Presentes"
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(abaLinks),
+    "Links"
+  );
 
-  XLSX.writeFile(wb, "modelo-presentes-cha-de-panela.xlsx");
+  XLSX.writeFile(wb, "modelo-importacao-presentes.xlsx");
 }
 
 function mapearColunas(
@@ -371,4 +367,112 @@ export function processarPlanilhaXlsx(
     itens: erros.length === 0 ? itensComLinks : [],
     erros,
   };
+}
+
+export function processarPlanilhaApenasLinksXlsx(buffer: ArrayBuffer): {
+  valido: boolean;
+  itens: ItemPreviaImportacao[];
+  erros: ErroImportacaoPlanilha[];
+} {
+  const wb = XLSX.read(buffer, { type: "array" });
+  const nomeAbaLinks =
+    wb.SheetNames.find((n) => n.trim().toLowerCase() === "links") ||
+    wb.SheetNames[0];
+
+  if (!nomeAbaLinks) {
+    return {
+      valido: false,
+      itens: [],
+      erros: [{ aba: "Links", mensagem: "Nenhuma aba encontrada no arquivo." }],
+    };
+  }
+
+  const linhas = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+    wb.Sheets[nomeAbaLinks],
+    { defval: "" }
+  );
+
+  const erros: ErroImportacaoPlanilha[] = [];
+
+  if (linhas.length === 0) {
+    erros.push({ aba: "Links", mensagem: "A aba de links está vazia." });
+    return { valido: false, itens: [], erros };
+  }
+
+  if (linhas.length > 300) {
+    erros.push({
+      aba: "Links",
+      mensagem: "Limite máximo de 300 linhas excedido.",
+    });
+    return { valido: false, itens: [], erros };
+  }
+
+  const agrupado = new Map<
+    string,
+    { linhaInicial: number; tituloOriginal: string; links: { tipo: string; url: string }[] }
+  >();
+
+  linhas.forEach((row, index) => {
+    const numeroLinha = index + 2;
+    const titulo = String(row.Titulo ?? row.titulo ?? "").trim();
+    const lojaNome = String(row.LojaNome ?? row.lojaNome ?? row.tipo ?? "").trim();
+    const lojaLink = String(row.LojaLink ?? row.lojaLink ?? row.url ?? "").trim();
+
+    if (!titulo) {
+      erros.push({
+        aba: "Links",
+        linha: numeroLinha,
+        mensagem: "Coluna 'Titulo' obrigatória.",
+      });
+      return;
+    }
+    if (!lojaNome) {
+      erros.push({
+        aba: "Links",
+        linha: numeroLinha,
+        mensagem: "Coluna 'LojaNome' obrigatória.",
+      });
+      return;
+    }
+    if (!lojaLink || !/^https?:\/\//i.test(lojaLink)) {
+      erros.push({
+        aba: "Links",
+        linha: numeroLinha,
+        mensagem: "Coluna 'LojaLink' inválida (deve começar com http:// ou https://).",
+      });
+      return;
+    }
+
+    const chave = titulo.toLowerCase();
+    const atual = agrupado.get(chave);
+    if (atual) {
+      atual.links.push({ tipo: lojaNome, url: lojaLink });
+    } else {
+      agrupado.set(chave, {
+        linhaInicial: numeroLinha,
+        tituloOriginal: titulo,
+        links: [{ tipo: lojaNome, url: lojaLink }],
+      });
+    }
+  });
+
+  if (erros.length > 0) {
+    return { valido: false, itens: [], erros };
+  }
+
+  const itens: ItemPreviaImportacao[] = Array.from(agrupado.values()).map(
+    (grupo) => ({
+      linha: grupo.linhaInicial,
+      categoriaReconhecida: true,
+      entrada: {
+        titulo: grupo.tituloOriginal,
+        descricao: "",
+        preco: 0,
+        urlImagem: "",
+        links: grupo.links,
+      },
+    })
+  );
+
+  return { valido: true, itens, erros: [] };
 }

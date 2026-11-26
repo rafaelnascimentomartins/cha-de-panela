@@ -11,7 +11,7 @@ import {
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
-import { Produto, ProdutoComVisitante } from "../entities/produto";
+import { Produto, ProdutoComVisitante, ProdutoLink } from "../entities/produto";
 import { Visitante } from "../entities/visitante";
 import { appConfig } from "../config/app-config";
 import { bancoMockClient } from "./banco-mock-client";
@@ -241,4 +241,131 @@ export const produtoService = {
     await batch.commit();
     return produtosCriados;
   },
+  async importarOuAtualizarEmLote(
+    entradas: ProdutoEntrada[],
+    apenasLinks = false
+  ): Promise<{ criados: number; atualizados: number }> {
+    if (entradas.length === 0) return { criados: 0, atualizados: 0 };
+    if (entradas.length > 300) {
+      throw new Error("O limite máximo por importação é de 300 itens.");
+    }
+
+    const existentes = await this.obterTodos();
+    const mapaPorTitulo = new Map<string, Produto>();
+    for (const item of existentes) {
+      mapaPorTitulo.set(normalizarChave(item.titulo), item);
+    }
+
+    let criados = 0;
+    let atualizados = 0;
+
+    if (appConfig.usarBancoMock) {
+      await bancoMockClient.atualizarProdutos((produtos) => {
+        const lista = [...produtos];
+
+        for (const entrada of entradas) {
+          const chave = normalizarChave(entrada.titulo);
+          const idx = lista.findIndex((p) => normalizarChave(p.titulo) === chave);
+
+          if (idx >= 0) {
+            const atual = lista[idx];
+            const linksMesclados = mesclarLinksProduto(atual.links, entrada.links);
+
+            lista[idx] = apenasLinks
+              ? { ...atual, links: linksMesclados }
+              : {
+                  ...atual,
+                  titulo: entrada.titulo.trim(),
+                  descricao: entrada.descricao || atual.descricao,
+                  preco: entrada.preco > 0 ? Number(entrada.preco) : atual.preco,
+                  categoriaId: entrada.categoriaId || atual.categoriaId,
+                  urlImagem: entrada.urlImagem || atual.urlImagem,
+                  links: linksMesclados,
+                };
+            atualizados++;
+          } else if (!apenasLinks) {
+            lista.push({
+              ...entrada,
+              id: crypto.randomUUID(),
+              visitanteId: null,
+              mensagemReserva: "",
+            });
+            criados++;
+          }
+        }
+
+        return lista;
+      });
+
+      return { criados, atualizados };
+    }
+
+    const batch = writeBatch(db);
+    const colecaoRef = collection(db, "produtos");
+
+    for (const entrada of entradas) {
+      const chave = normalizarChave(entrada.titulo);
+      const existente = mapaPorTitulo.get(chave);
+
+      if (existente) {
+        const linksMesclados = mesclarLinksProduto(existente.links, entrada.links);
+        const docRef = doc(db, "produtos", existente.id);
+
+        if (apenasLinks) {
+          batch.update(docRef, { links: linksMesclados });
+        } else {
+          batch.update(docRef, {
+            titulo: entrada.titulo.trim(),
+            descricao: entrada.descricao || existente.descricao || "",
+            preco: entrada.preco > 0 ? Number(entrada.preco) : existente.preco,
+            categoriaId: entrada.categoriaId || existente.categoriaId,
+            urlImagem: entrada.urlImagem || existente.urlImagem,
+            links: linksMesclados,
+          });
+        }
+        atualizados++;
+      } else if (!apenasLinks) {
+        const novoDocRef = doc(colecaoRef);
+        batch.set(novoDocRef, {
+          titulo: entrada.titulo.trim(),
+          descricao: entrada.descricao || "",
+          preco: Number(entrada.preco) || 0,
+          categoriaId: entrada.categoriaId,
+          urlImagem: entrada.urlImagem,
+          links: entrada.links || [],
+          visitanteId: null,
+          mensagemReserva: "",
+        });
+        criados++;
+      }
+    }
+
+    await batch.commit();
+    return { criados, atualizados };
+  },
+};
+
+function normalizarChave(texto: string): string {
+  return texto.trim().toLowerCase();
+}
+
+function mesclarLinksProduto(
+  linksAtuais: ProdutoLink[] = [],
+  linksNovos: ProdutoLink[] = []
+): ProdutoLink[] {
+  const resultado = [...linksAtuais];
+
+  for (const novoLink of linksNovos) {
+    const idxExistente = resultado.findIndex(
+      (atual) => normalizarChave(atual.tipo) === normalizarChave(novoLink.tipo)
+    );
+
+    if (idxExistente >= 0) {
+      resultado[idxExistente] = { ...resultado[idxExistente], url: novoLink.url };
+    } else {
+      resultado.push({ tipo: novoLink.tipo.trim(), url: novoLink.url.trim() });
+    }
+  }
+
+  return resultado;
 };

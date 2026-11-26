@@ -12,6 +12,7 @@ import {
   adminConfiguracaoService,
 } from "@/core/services/admin-configuracao.service";
 import { AdminConfiguracao } from "@/core/entities/admin-configuracao";
+import { ModoImportacao } from "@/shared/components/modals/ModalImportacaoProdutos";
 
 export type AbaAtiva = "produtos" | "visitantes" | "configuracoes";
 export type FiltroStatus = "todos" | "reservados" | "disponiveis";
@@ -136,12 +137,26 @@ export function useAdmin() {
     await carregarDados();
   };
 
-  const handleImportarEmLote = async (entradas: ProdutoEntrada[]) => {
-    await produtoService.incluirEmLote(entradas);
-    exibirToast(`${entradas.length} presente(s) importado(s) com sucesso!`);
+  
+  const handleImportarEmLote = async (
+    entradas: ProdutoEntrada[],
+    modo: ModoImportacao = "criar"
+  ) => {
+    if (modo === "criar") {
+      await produtoService.incluirEmLote(entradas);
+      exibirToast(`${entradas.length} presente(s) importado(s) com sucesso!`);
+    } else {
+      const { criados, atualizados } =
+        await produtoService.importarOuAtualizarEmLote(
+          entradas,
+          modo === "links"
+        );
+      exibirToast(
+        `Concluído: ${atualizados} atualizado(s) e ${criados} criado(s)!`
+      );
+    }
     await carregarDados();
   };
-
   const handleConfiguracaoSalva = (
     atualizado: AdminConfiguracao,
     mensagem: string
@@ -242,7 +257,7 @@ export function useAdmin() {
     confirmandoExclusaoId,
     handleExcluirProduto,
     handleConfiguracaoSalva,
-
+    
     // Helpers
     formatarPreco,
     obterNomeCategoria,

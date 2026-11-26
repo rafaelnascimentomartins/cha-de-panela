@@ -9,20 +9,26 @@ import {
   CheckCircle2,
   Link as LinkIcon,
   RotateCcw,
+  RefreshCw,
+  PlusCircle,
 } from "lucide-react";
 import { CATEGORIAS_PRODUTO } from "../../../core/entities/produto-categoria";
 import { ProdutoEntrada } from "../../../core/services/produto.service";
 import {
   baixarPlanilhaModeloXlsx,
+  baixarPlanilhaModeloLinksXlsx,
   ErroImportacaoPlanilha,
   ItemPreviaImportacao,
   processarPlanilhaXlsx,
+  processarPlanilhaApenasLinksXlsx,
 } from "../../../core/utils/importacao-produtos";
+
+export type ModoImportacao = "criar" | "atualizar" | "links";
 
 interface ModalImportacaoProdutosProps {
   isOpen: boolean;
   onClose: () => void;
-  onImportar: (entradas: ProdutoEntrada[]) => Promise<void>;
+  onImportar: (entradas: ProdutoEntrada[], modo: ModoImportacao) => Promise<void>;
 }
 
 export function ModalImportacaoProdutos({
@@ -31,6 +37,7 @@ export function ModalImportacaoProdutos({
   onImportar,
 }: ModalImportacaoProdutosProps) {
   const inputArquivoRef = useRef<HTMLInputElement | null>(null);
+  const [modo, setModo] = useState<ModoImportacao>("criar");
   const [itens, setItens] = useState<ItemPreviaImportacao[]>([]);
   const [erros, setErros] = useState<ErroImportacaoPlanilha[]>([]);
   const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
@@ -45,6 +52,11 @@ export function ModalImportacaoProdutos({
     if (inputArquivoRef.current) {
       inputArquivoRef.current.value = "";
     }
+  };
+
+  const handleTrocarModo = (novoModo: ModoImportacao) => {
+    setModo(novoModo);
+    limparEstado();
   };
 
   const handleFechar = () => {
@@ -62,7 +74,10 @@ export function ModalImportacaoProdutos({
     reader.onload = (event) => {
       try {
         const buffer = event.target?.result as ArrayBuffer;
-        const resultado = processarPlanilhaXlsx(buffer);
+        const resultado =
+          modo === "links"
+            ? processarPlanilhaApenasLinksXlsx(buffer)
+            : processarPlanilhaXlsx(buffer);
 
         if (!resultado.valido) {
           setItens([]);
@@ -109,7 +124,10 @@ export function ModalImportacaoProdutos({
     if (erros.length > 0 || itens.length === 0) return;
     try {
       setIsImporting(true);
-      await onImportar(itens.map((i) => i.entrada));
+      await onImportar(
+        itens.map((i) => i.entrada),
+        modo
+      );
       limparEstado();
       onClose();
     } finally {
@@ -134,53 +152,132 @@ export function ModalImportacaoProdutos({
         </button>
 
         <h2 className="text-xl font-semibold text-ink mb-1">
-          Importar presentes em lote (Excel)
+          Importar ou atualizar em lote (Excel)
         </h2>
         <p className="text-xs text-ink-muted mb-4">
-          Importe até <strong>300 linhas</strong> por aba. A importação é{" "}
+          Importe até <strong>300 linhas</strong> por aba. A validação é{" "}
           <strong>tudo ou nada</strong>: se houver erro em qualquer linha, nada
           será gravado até corrigir.
         </p>
 
-        {/* Passo 1: Download do modelo + Categorias aceitas */}
+        {/* Seletor de Modo */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => handleTrocarModo("criar")}
+            className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+              modo === "criar"
+                ? "border-primary bg-primary/10 text-ink"
+                : "border-border bg-page/40 text-ink-muted hover:text-ink"
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <PlusCircle className="w-4 h-4 text-primary" />
+              Cadastrar novos
+            </div>
+            <p className="text-[11px] mt-0.5 opacity-80">
+              Cria novos presentes com suas lojas vinculadas.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleTrocarModo("atualizar")}
+            className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+              modo === "atualizar"
+                ? "border-primary bg-primary/10 text-ink"
+                : "border-border bg-page/40 text-ink-muted hover:text-ink"
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <RefreshCw className="w-4 h-4 text-primary" />
+              Atualizar tudo (Upsert)
+            </div>
+            <p className="text-[11px] mt-0.5 opacity-80">
+              Edita preço, dados e mescla links pelo título (ou cria se não existir).
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleTrocarModo("links")}
+            className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+              modo === "links"
+                ? "border-primary bg-primary/10 text-ink"
+                : "border-border bg-page/40 text-ink-muted hover:text-ink"
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <LinkIcon className="w-4 h-4 text-primary" />
+              Somente Links
+            </div>
+            <p className="text-[11px] mt-0.5 opacity-80">
+              Planilha só com Titulo + links. Altera links iguais e adiciona novos.
+            </p>
+          </button>
+        </div>
+
+        {/* Passo 1: Download do modelo */}
         <div className="p-4 rounded-xl bg-page/60 border border-border mb-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-ink">
-                1. Baixe a planilha modelo (.xlsx) com 2 abas
-              </p>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Aba <strong>Presentes</strong> (dados principais) e aba{" "}
-                <strong>Links</strong> (<code>Titulo</code>,{" "}
-                <code>LojaNome</code>, <code>LojaLink</code> — N links por
-                presente).
-              </p>
-            </div>
+            {modo === "links" ? (
+              <div>
+                <p className="text-xs font-semibold text-ink">
+                  1. Baixe a planilha modelo (.xlsx) de Links
+                </p>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Aba única <strong>Links</strong> com as colunas{" "}
+                  <code>Titulo</code> (nome exato do presente já cadastrado),{" "}
+                  <code>LojaNome</code> e <code>LojaLink</code>.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <p className="text-xs font-semibold text-ink">
+                  1. Baixe a planilha modelo (.xlsx) com 2 abas
+                </p>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Aba <strong>Presentes</strong> e aba <strong>Links</strong> (
+                  <code>Titulo</code>, <code>LojaNome</code>,{" "}
+                  <code>LojaLink</code>).
+                </p>
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={baixarPlanilhaModeloXlsx}
+              onClick={
+                modo === "links"
+                  ? baixarPlanilhaModeloLinksXlsx
+                  : baixarPlanilhaModeloXlsx
+              }
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-accent-soft text-accent hover:bg-accent hover:text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
             >
               <Download className="w-4 h-4" />
-              Baixar modelo (.xlsx)
+              {modo === "links"
+                ? "Baixar modelo Links (.xlsx)"
+                : "Baixar modelo (.xlsx)"}
             </button>
           </div>
 
-          <div className="pt-2 border-t border-border/60">
-            <p className="text-[11px] font-medium text-ink-muted mb-1">
-              Categorias aceitas na coluna <code className="text-ink">categoria</code>:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {CATEGORIAS_PRODUTO.map((cat) => (
-                <span
-                  key={cat.id}
-                  className="px-2 py-0.5 rounded-md bg-surface border border-border text-[11px] text-ink"
-                >
-                  {cat.nome}
-                </span>
-              ))}
+          {modo !== "links" && (
+            <div className="pt-2 border-t border-border/60">
+              <p className="text-[11px] font-medium text-ink-muted mb-1">
+                Categorias aceitas na coluna{" "}
+                <code className="text-ink">categoria</code>:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORIAS_PRODUTO.map((cat) => (
+                  <span
+                    key={cat.id}
+                    className="px-2 py-0.5 rounded-md bg-surface border border-border text-[11px] text-ink"
+                  >
+                    {cat.nome}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Passo 2: Upload do arquivo */}
@@ -193,7 +290,7 @@ export function ModalImportacaoProdutos({
                 : "Clique para selecionar o arquivo .xlsx preenchido"}
             </span>
             <span className="text-[11px] text-ink-muted">
-              Máximo de 300 linhas na aba Presentes e 300 na aba Links
+              Máximo de 300 linhas por aba
             </span>
             <input
               ref={inputArquivoRef}
@@ -205,15 +302,14 @@ export function ModalImportacaoProdutos({
           </label>
         </div>
 
-        {/* Bloco de Erros de Validação (Tudo ou Nada) */}
+        {/* Bloco de Erros */}
         {erros.length > 0 && (
           <div className="p-4 rounded-xl bg-danger/10 border border-danger/30 mb-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-danger text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>
-                  Importação bloqueada: {erros.length} erro(s) encontrado(s).
-                  Corrija na planilha e envie novamente.
+                  Operação bloqueada: {erros.length} erro(s) encontrado(s).
                 </span>
               </div>
               <button
@@ -251,14 +347,14 @@ export function ModalImportacaoProdutos({
           </div>
         )}
 
-        {/* Pré-visualização (só aparece se 100% válido) */}
+        {/* Pré-visualização */}
         {erros.length === 0 && itens.length > 0 && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium text-ink flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-accent" />
                 Arquivo válido! {itens.length} presente(s) e{" "}
-                {totalLinksVinculados} link(s) vinculados prontos para importar.
+                {totalLinksVinculados} link(s) prontos para processar.
               </span>
             </div>
 
@@ -268,36 +364,44 @@ export function ModalImportacaoProdutos({
                   <tr>
                     <th className="p-2.5">Linha</th>
                     <th className="p-2.5">Presente</th>
-                    <th className="p-2.5">Categoria</th>
-                    <th className="p-2.5">Preço</th>
+                    {modo !== "links" && (
+                      <>
+                        <th className="p-2.5">Categoria</th>
+                        <th className="p-2.5">Preço</th>
+                      </>
+                    )}
                     <th className="p-2.5">Links</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {itens.map((item, idx) => (
-                    <tr key={item.linha} className="bg-surface">
+                    <tr key={`${item.linha}-${idx}`} className="bg-surface">
                       <td className="p-2.5 text-ink-muted">#{item.linha}</td>
-                      <td className="p-2.5 font-medium text-ink max-w-[220px] truncate">
+                      <td className="p-2.5 font-medium text-ink max-w-[240px] truncate">
                         {item.entrada.titulo}
                       </td>
-                      <td className="p-2.5">
-                        <select
-                          value={item.entrada.categoriaId}
-                          onChange={(e) =>
-                            handleAlterarCategoriaLinha(idx, e.target.value)
-                          }
-                          className="px-2 py-1 rounded-lg border border-border text-xs bg-page text-ink"
-                        >
-                          {CATEGORIAS_PRODUTO.map((cat) => (
-                            <option key={cat.id} value={cat.id}>
-                              {cat.nome}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="p-2.5 text-ink">
-                        R$ {item.entrada.preco.toFixed(2)}
-                      </td>
+                      {modo !== "links" && (
+                        <>
+                          <td className="p-2.5">
+                            <select
+                              value={item.entrada.categoriaId}
+                              onChange={(e) =>
+                                handleAlterarCategoriaLinha(idx, e.target.value)
+                              }
+                              className="px-2 py-1 rounded-lg border border-border text-xs bg-page text-ink"
+                            >
+                              {CATEGORIAS_PRODUTO.map((cat) => (
+                                <option key={cat.id} value={cat.id}>
+                                  {cat.nome}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="p-2.5 text-ink">
+                            R$ {item.entrada.preco.toFixed(2)}
+                          </td>
+                        </>
+                      )}
                       <td className="p-2.5 text-ink-muted">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-page border border-border text-[11px]">
                           <LinkIcon className="w-3 h-3 text-primary" />
@@ -327,8 +431,10 @@ export function ModalImportacaoProdutos({
             className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
           >
             {isImporting
-              ? "Importando..."
-              : `Importar ${itens.length} presente(s)`}
+              ? "Processando..."
+              : modo === "criar"
+              ? `Importar ${itens.length} presente(s)`
+              : `Atualizar ${itens.length} presente(s)`}
           </button>
         </div>
       </div>
