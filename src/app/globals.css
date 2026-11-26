@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+:root {
+ /* Fundo do site e dos cards */
+  --color-page: #FAF9F6;
+  --color-surface: #FFFFFF;
+
+  /* Cor principal (botões, barra de progresso, detalhes) */
+  --color-primary: #047857;       /* Verde sálvia/esmeralda */
+  --color-primary-hover: #065F46; /* Tom mais escuro ao passar o mouse */
+
+  /* Textos e bordas */
+  --color-ink: #292524;           /* Texto principal */
+  --color-ink-muted: #78716C;     /* Descrições e textos secundários */
+  --color-border: #E7E5E4;        /* Bordas sutis dos cards */
+  --color-danger: #DC2626;
+  --color-accent: #5C7A6B;
+  --color-accent-soft: #EEF4F0;
+}
+
+/* Conecta as variáveis do :root às classes do Tailwind */
+@theme inline {
+  --color-page: var(--color-page);
+  --color-surface: var(--color-surface);
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-border: var(--color-border);
+  --color-danger: var(--color-danger);
+  --font-sans: var(--font-sans), sans-serif;
+  --font-serif: var(--font-serif), serif;
+  --color-accent: var(--color-accent);
+  --color-accent-soft: var(--color-accent-soft);
+}

@@ -1,18 +1,49 @@
-import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+// ... resto da configuração padrão do Next.js que já está no arquivo ...
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-  ]),
-]);
+  // Regras do CORE: puro TS (sem importar de shared, app ou react/componentes)
+  {
+    files: ["**/core/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/shared/*", "../shared/*", "**/shared/**"],
+              message: "Core não pode importar de Shared.",
+            },
+            {
+              group: ["@/app/*", "../app/*", "**/app/**"],
+              message: "Core não pode importar de App (páginas/componentes).",
+            },
+            {
+              group: ["react", "react-dom"],
+              message: "Core não deve conter componentes React (mantenha apenas entities, resources e services).",
+            },
+          ],
+        },
+      ],
+    },
+  },
 
-export default eslintConfig;
+  // Regras do SHARED: apenas UI/utilitários reutilizáveis (sem importar de core ou app)
+  {
+    files: ["**/shared/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/core/*", "../core/*", "**/core/**"],
+              message: "Shared não pode importar de Core.",
+            },
+            {
+              group: ["@/app/*", "../app/*", "**/app/**"],
+              message: "Shared não pode importar de App.",
+            },
+          ],
+        },
+      ],
+    },
+  },
