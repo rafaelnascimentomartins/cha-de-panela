@@ -13,7 +13,7 @@ interface ModalReservaProps {
   initialShowLinks?: boolean;
   onClose: () => void;
   onLogin: (nome: string, telefone: string) => Promise<void>;
-  onConfirm: (produtoId: string, mensagem: string) => Promise<void>;
+  onConfirm: (produtoId: string, mensagem: string) => Promise<boolean>;
 }
 
 export function ModalReserva({
@@ -28,6 +28,7 @@ export function ModalReserva({
   const [telefone, setTelefone] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!produto) return null;
 
@@ -44,10 +45,15 @@ export function ModalReserva({
 
   const handleReserveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
-    await onConfirm(produto.id, mensagem.trim());
+    setIsSubmitting(true);
+    const sucesso = await onConfirm(produto.id, mensagem.trim());
+    setIsSubmitting(false);
 
-    setConfirmed(true);
+    if (sucesso) {
+      setConfirmed(true);
+    }
   };
 
   const handleClose = () => {

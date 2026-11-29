@@ -16,6 +16,7 @@ export type OpcaoOrdenacao = "padrao" | "preco-asc" | "preco-desc";
 
 export function useVitrine() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [toastAviso, setToastAviso] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [produtoSelecionado, setProdutoSelecionado] = useState<Produto | null>(
     null
@@ -63,17 +64,31 @@ export function useVitrine() {
     if (filtroAtivo === "meus") setFiltroAtivo("todos");
   };
 
-  const handleConfirmarReserva = async (produtoId: string, mensagem: string) => {
-    if (!visitante) return;
+  const handleConfirmarReserva = async (
+    produtoId: string,
+    mensagem: string
+  ): Promise<boolean> => {
+    if (!visitante) return false;
 
-    await produtoService.reservar(produtoId, visitante.id, mensagem);
-    setProdutos((prev) =>
-      prev.map((item) =>
-        item.id === produtoId
-          ? { ...item, visitanteId: visitante.id, mensagemReserva: mensagem }
-          : item
-      )
-    );
+    try {
+      await produtoService.reservar(produtoId, visitante.id, mensagem);
+
+      setProdutos((prev) =>
+        prev.map((item) =>
+          item.id === produtoId
+            ? { ...item, visitanteId: visitante.id, mensagemReserva: mensagem }
+            : item
+        )
+      );
+
+      return true;
+    } catch {
+      handleCloseModal();
+      setToastAviso(
+        "Ops! Essa reserva acabou de ser feita por outro convidado. Atualize a página para ver os itens disponíveis."
+      );
+      return false;
+    }
   };
 
   const handleRemoverReserva = async (produtoId: string) => {
@@ -179,5 +194,9 @@ export function useVitrine() {
     handleAbrirReserva,
     handleAbrirLinks,
     handleCloseModal,
+
+    //Toasts
+    toastAviso,
+    setToastAviso,
   };
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowUpDown,
   Calendar,
   ExternalLink,
@@ -10,7 +11,9 @@ import {
   LogOut,
   MapPin,
   QrCode,
+  RefreshCw,
   UserCheck,
+  X,
 } from "lucide-react";
 import { CardProduto } from "../../shared/components/cards/CardProduto";
 import { ModalReserva } from "../../shared/components/modals/ModalReserva";
@@ -49,6 +52,8 @@ export default function Home() {
     handleAbrirReserva,
     handleAbrirLinks,
     handleCloseModal,
+    toastAviso,
+    setToastAviso,
   } = useVitrine();
 
   return (
@@ -270,6 +275,39 @@ export default function Home() {
           {siteResource.rodape.linkAdmin}
         </Link>
       </footer>
+
+      {toastAviso && (
+        <div
+          role="alert"
+          className="fixed bottom-5 right-5 left-5 sm:left-auto sm:max-w-md z-[9999] bg-white border border-red-300 shadow-2xl rounded-2xl p-4 flex items-start gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+          <div className="flex-1 text-xs">
+            <p className="font-semibold text-neutral-900">
+              Presente já reservado
+            </p>
+            <p className="text-neutral-600 mt-0.5 leading-relaxed">
+              {toastAviso}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white font-medium hover:bg-primary-hover transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Atualizar página agora
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastAviso(null)}
+            className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
+            aria-label="Fechar aviso"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </main>
   );
 }

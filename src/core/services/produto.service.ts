@@ -8,6 +8,8 @@ import {
   query,
   orderBy,
   writeBatch,
+  runTransaction,
+  onSnapshot,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
@@ -157,26 +159,91 @@ export const produtoService = {
     await deleteDoc(doc(db, "produtos", produtoId));
   },
 
+  observarTodos(aoAtualizar: (produtos: Produto[]) => void): () => void {
+    if (appConfig.usarBancoMock) {
+      const carregar = () => {
+        this.obterTodos().then(aoAtualizar).catch(console.error);
+      };
+      carregar();
+      const intervalo = setInterval(carregar, 5000);
+      return () => clearInterval(intervalo);
+    }
+
+    const consulta = query(
+      collection(db, "produtos"),
+      orderBy("titulo", "asc")
+    );
+
+    return onSnapshot(
+      consulta,
+      (snapshot) => {
+        const lista = snapshot.docs.map((item) => ({
+          id: item.id,
+          ...(item.data() as Omit<Produto, "id">),
+        }));
+        aoAtualizar(lista);
+      },
+      (error) => {
+        console.error("Erro no listener em tempo real do Firestore:", error);
+      }
+    );
+  },
+
   async reservar(
     produtoId: string,
     visitanteId: string,
     mensagem: string
   ): Promise<void> {
     if (appConfig.usarBancoMock) {
-      await bancoMockClient.atualizarProdutos((produtos) =>
-        produtos.map((p) =>
+      await bancoMockClient.atualizarProdutos((produtos) => {
+        const alvo = produtos.find((p) => p.id === produtoId);
+        if (alvo?.visitanteId) {
+          throw new Error("PRODUTO_JA_RESERVADO");
+        }
+        return produtos.map((p) =>
           p.id === produtoId
             ? { ...p, visitanteId, mensagemReserva: mensagem || "" }
             : p
-        )
-      );
+        );
+      });
       return;
     }
 
-    await updateDoc(doc(db, "produtos", produtoId), {
-      visitanteId,
-      mensagemReserva: mensagem || "",
-    });
+    const produtoRef = doc(db, "produtos", produtoId);
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const produtoSnap = await transaction.get(produtoRef);
+
+        if (!produtoSnap.exists()) {
+          throw new Error("PRODUTO_NAO_ENCONTRADO");
+        }
+
+        const dadosAtuais = produtoSnap.data();
+
+        if (dadosAtuais.visitanteId) {
+          throw new Error("PRODUTO_JA_RESERVADO");
+        }
+
+        transaction.update(produtoRef, {
+          visitanteId,
+          mensagemReserva: mensagem || "",
+        });
+      });
+    } catch (error: unknown) {
+      const err = error as { code?: string; message?: string };
+      const textoErro = `${err?.code || ""} ${err?.message || ""}`.toLowerCase();
+
+      if (
+        textoErro.includes("permission-denied") ||
+        textoErro.includes("insufficient permissions") ||
+        textoErro.includes("produto_ja_reservado")
+      ) {
+        throw new Error("PRODUTO_JA_RESERVADO");
+      }
+
+      throw error;
+    }
   },
 
   async desfazerReserva(produtoId: string): Promise<void> {
