@@ -50,4 +50,24 @@ export const adminConfiguracaoService = {
 
     await setDoc(doc(db, "configuracao", "geral"), configuracao);
   },
+  async enviarFotoLocal(
+    arquivo: File,
+    tipo: "casal" | "qrcode"
+  ): Promise<string> {
+    const formData = new FormData();
+    formData.append("file", arquivo);
+    formData.append("tipo", tipo);
+
+    const resposta = await fetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!resposta.ok) {
+      throw new Error("Falha ao tentar salvar a foto localmente.");
+    }
+
+    const dados = await resposta.json();
+    return dados.url;
+  },
 };

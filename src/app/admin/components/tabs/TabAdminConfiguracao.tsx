@@ -45,21 +45,8 @@ export function TabAdminConfiguracao({
 
     try {
       setIsUploadingQr(true);
-      const formData = new FormData();
-      formData.append("arquivo", file);
-      formData.append("tipo", "pix");
-
-      const resp = await fetch("/api/upload-local", {
-        method: "POST",
-        body: formData,
-      });
-      const dados = await resp.json();
-
-      if (!resp.ok) {
-        throw new Error(dados.erro || "Erro ao enviar QR Code.");
-      }
-
-      handleChange("urlQrCodePix", dados.url);
+      const url = await adminConfiguracaoService.enviarFotoLocal(file, "qrcode");
+      handleChange("urlQrCodePix", url);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Falha no upload do QR Code.");
     } finally {
@@ -75,21 +62,8 @@ export function TabAdminConfiguracao({
 
     try {
       setEnviandoFotoCasal(true);
-      const formData = new FormData();
-      formData.append("arquivo", file);
-      formData.append("tipo", "casal");
-
-      const resp = await fetch("/api/upload-local", {
-        method: "POST",
-        body: formData,
-      });
-      const dados = await resp.json();
-
-      if (!resp.ok) {
-        throw new Error(dados.erro || "Erro ao enviar foto.");
-      }
-
-      setUrlFotoCasal(dados.url);
+      const url = await adminConfiguracaoService.enviarFotoLocal(file, "casal");
+      setUrlFotoCasal(url);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Falha no upload.");
     } finally {
