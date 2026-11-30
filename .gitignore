@@ -44,3 +44,5 @@ next-env.d.ts
 # local dynamic uploads (casal e pix)
 /public/uploads/*
 !/public/uploads/.gitkeep
+!/public/uploads/foto-casal.*
+!/public/uploads/qrcode-pix.*
