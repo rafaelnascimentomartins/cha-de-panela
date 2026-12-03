@@ -9,5 +9,6 @@ export const CATEGORIAS_PRODUTO: ProdutoCategoria[] = [
   { id: "cama-mesa-banho", nome: "Cama, Mesa e Banho" },
   { id: "sala-decoracao", nome: "Sala & Decoração" },
   { id: "area-servico", nome: "Área de Serviço" },
+  { id: "banheiro", nome: "Banheiro" },
   { id: "outros", nome: "Outros" },
 ];

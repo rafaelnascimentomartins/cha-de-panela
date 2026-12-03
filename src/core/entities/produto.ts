@@ -11,9 +11,9 @@ export interface Produto {
   descricao: string;
   preco: number;
   urlImagem: string;
-  categoriaId?: string;
+  categoriaId: string;
   visitanteId?: string | null;
-  mensagemReserva?: string;
+  mensagemReserva?: string | null;
   links?: ProdutoLink[];
 }
 

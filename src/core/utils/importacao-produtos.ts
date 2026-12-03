@@ -80,6 +80,7 @@ export function baixarPlanilhaModeloLinksXlsx() {
   XLSX.utils.book_append_sheet(wb, ws, "Links");
   XLSX.writeFile(wb, "modelo-atualizacao-links.xlsx");
 }
+
 export function baixarPlanilhaModeloXlsx() {
   const wb = XLSX.utils.book_new();
 
@@ -106,6 +107,10 @@ export function baixarPlanilhaModeloXlsx() {
     },
   ];
 
+  const abaCategorias = CATEGORIAS_PRODUTO.map((cat) => ({
+    Categoria: cat.nome,
+  }));
+
   XLSX.utils.book_append_sheet(
     wb,
     XLSX.utils.json_to_sheet(abaPresentes),
@@ -115,6 +120,11 @@ export function baixarPlanilhaModeloXlsx() {
     wb,
     XLSX.utils.json_to_sheet(abaLinks),
     "Links"
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(abaCategorias),
+    "Categorias"
   );
 
   XLSX.writeFile(wb, "modelo-importacao-presentes.xlsx");
@@ -175,13 +185,14 @@ export function processarPlanilhaXlsx(
     const temTitulo = "titulo" in primeiraLinha;
     const temPreco = "preco" in primeiraLinha;
     const temImagem = "url_imagem" in primeiraLinha;
+    const temCategoria = "categoria" in primeiraLinha;
 
-    if (!temTitulo || !temPreco || !temImagem) {
+    if (!temTitulo || !temPreco || !temImagem || !temCategoria) {
       erros.push({
         aba: "Presentes",
         linha: 1,
         mensagem:
-          "Colunas obrigatórias ausentes na aba 'Presentes'. Verifique: titulo, preco e url_imagem.",
+          "Colunas obrigatórias ausentes na aba 'Presentes'. Verifique: titulo, preco, categoria e url_imagem.",
       });
       return { valido: false, itens: [], erros };
     }
@@ -196,6 +207,9 @@ export function processarPlanilhaXlsx(
 
   // Pré-coleta títulos válidos da aba Presentes para validar FK e duplicidade
   const itensPrevia: ItemPreviaImportacao[] = [];
+  const categoriasPermitidasTexto = CATEGORIAS_PRODUTO.map((c) => c.nome).join(
+    ", "
+  );
 
   linhasPresentesBrutas.forEach((raw, idx) => {
     const numeroLinhaExcel = idx + 2;
@@ -241,22 +255,29 @@ export function processarPlanilhaXlsx(
       erros.push({
         aba: "Presentes",
         linha: numeroLinhaExcel,
-        mensagem: "O campo 'url_imagem' é obrigatório e deve ser um link válido (http/https).",
+        mensagem:
+          "O campo 'url_imagem' é obrigatório e deve ser um link válido (http/https).",
       });
     }
 
     const { categoriaId, reconhecida } = resolverCategoriaId(categoriaBruta);
-    if (categoriaBruta && !reconhecida) {
+    if (!categoriaBruta) {
       erros.push({
         aba: "Presentes",
         linha: numeroLinhaExcel,
-        mensagem: `Categoria inválida ("${categoriaBruta}"). Use exatamente uma das categorias permitidas.`,
+        mensagem: `O campo 'categoria' é obrigatório. Valores permitidos: ${categoriasPermitidasTexto}.`,
+      });
+    } else if (!reconhecida) {
+      erros.push({
+        aba: "Presentes",
+        linha: numeroLinhaExcel,
+        mensagem: `Categoria inválida ("${categoriaBruta}"). Use apenas uma das categorias permitidas: ${categoriasPermitidasTexto}.`,
       });
     }
 
     itensPrevia.push({
       linha: numeroLinhaExcel,
-      categoriaReconhecida: reconhecida || !categoriaBruta,
+      categoriaReconhecida: reconhecida,
       entrada: {
         titulo,
         descricao,
@@ -409,14 +430,22 @@ export function processarPlanilhaApenasLinksXlsx(buffer: ArrayBuffer): {
 
   const agrupado = new Map<
     string,
-    { linhaInicial: number; tituloOriginal: string; links: { tipo: string; url: string }[] }
+    {
+      linhaInicial: number;
+      tituloOriginal: string;
+      links: { tipo: string; url: string }[];
+    }
   >();
 
   linhas.forEach((row, index) => {
     const numeroLinha = index + 2;
     const titulo = String(row.Titulo ?? row.titulo ?? "").trim();
-    const lojaNome = String(row.LojaNome ?? row.lojaNome ?? row.tipo ?? "").trim();
-    const lojaLink = String(row.LojaLink ?? row.lojaLink ?? row.url ?? "").trim();
+    const lojaNome = String(
+      row.LojaNome ?? row.lojaNome ?? row.tipo ?? ""
+    ).trim();
+    const lojaLink = String(
+      row.LojaLink ?? row.lojaLink ?? row.url ?? ""
+    ).trim();
 
     if (!titulo) {
       erros.push({
@@ -438,7 +467,8 @@ export function processarPlanilhaApenasLinksXlsx(buffer: ArrayBuffer): {
       erros.push({
         aba: "Links",
         linha: numeroLinha,
-        mensagem: "Coluna 'LojaLink' inválida (deve começar com http:// ou https://).",
+        mensagem:
+          "Coluna 'LojaLink' inválida (deve começar com http:// ou https://).",
       });
       return;
     }
@@ -468,6 +498,7 @@ export function processarPlanilhaApenasLinksXlsx(buffer: ArrayBuffer): {
         titulo: grupo.tituloOriginal,
         descricao: "",
         preco: 0,
+        categoriaId: CATEGORIAS_PRODUTO[0].id,
         urlImagem: "",
         links: grupo.links,
       },

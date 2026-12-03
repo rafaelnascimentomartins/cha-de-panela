@@ -296,6 +296,8 @@ export const produtoService = {
         reservadoPor: null,
         reservadoTelefone: null,
         reservadoEm: null,
+        visitanteId: null,
+        mensagemReserva: null,
       };
 
       batch.set(novoDocRef, payload);
@@ -397,7 +399,7 @@ export const produtoService = {
           titulo: entrada.titulo.trim(),
           descricao: entrada.descricao || "",
           preco: Number(entrada.preco) || 0,
-          categoriaId: entrada.categoriaId,
+          categoria: entrada.categoriaId,
           urlImagem: entrada.urlImagem,
           links: entrada.links || [],
           visitanteId: null,
