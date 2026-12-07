@@ -321,7 +321,7 @@ export default function AdminPage() {
                         <img
                           src={item.urlImagem}
                           alt={item.titulo}
-                          className="w-20 h-20 rounded-xl object-cover border border-border shrink-0 bg-page"
+                          className="w-20 h-20 rounded-xl object-contain p-1 border border-border shrink-0 bg-white"
                         />
 
                         <div className="flex-1 min-w-0">

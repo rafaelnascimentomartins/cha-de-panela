@@ -1,5 +1,6 @@
 export const modalPixResource = {
   rotuloBotao: "Presentear via Pix",
+  rotuloBotaoFlutuante: "PIX",
   titulo: "Presente via Pix",
   subtitulo:
     "Caso prefira nos presentear com qualquer valor, use a chave ou o QR Code abaixo.",

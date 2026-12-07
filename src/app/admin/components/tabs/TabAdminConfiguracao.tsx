@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Save, QrCode, Calendar, Upload, Palette } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { AdminConfiguracao } from "@/core/entities/admin-configuracao";
 import { adminConfiguracaoService } from "@/core/services/admin-configuracao.service";
 import {
@@ -23,7 +24,6 @@ export function TabAdminConfiguracao({
   const [formulario, setFormulario] =
     useState<AdminConfiguracao>(configuracaoInicial);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploadingQr, setIsUploadingQr] = useState(false);
   const [corPrimaria, setCorPrimaria] = useState(
     configuracaoInicial.corPrimaria || COR_PADRAO_FALLBACK
   );
@@ -37,21 +37,6 @@ export function TabAdminConfiguracao({
 
   const handleChange = (campo: keyof AdminConfiguracao, valor: string) => {
     setFormulario((prev) => ({ ...prev, [campo]: valor }));
-  };
-
-  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsUploadingQr(true);
-      const url = await adminConfiguracaoService.enviarFotoLocal(file, "qrcode");
-      handleChange("urlQrCodePix", url);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Falha no upload do QR Code.");
-    } finally {
-      setIsUploadingQr(false);
-    }
   };
 
   const handleFotoCasalUpload = async (
@@ -80,6 +65,10 @@ export function TabAdminConfiguracao({
 
       const dadosAtualizados: AdminConfiguracao = {
         ...formulario,
+        tipoChavePix: "",
+        nomeFavorecidoPix: "",
+        bancoPix: "",
+        urlQrCodePix: "",
         corPrimaria: corSegura,
         fontePrincipal: fonteSegura,
         urlFotoCasal,
@@ -96,6 +85,8 @@ export function TabAdminConfiguracao({
     }
   };
 
+  const codigoPixLimpo = (formulario.chavePix || "").trim();
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Bloco Pix */}
@@ -107,116 +98,39 @@ export function TabAdminConfiguracao({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-ink mb-1">
-              Tipo de chave
-            </label>
-            <select
-              value={formulario.tipoChavePix}
-              onChange={(e) => handleChange("tipoChavePix", e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-border bg-page/50 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="E-mail">E-mail</option>
-              <option value="Celular">Celular</option>
-              <option value="CPF">CPF</option>
-              <option value="Chave Aleatória">Chave Aleatória</option>
-            </select>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+          <div className="w-28 h-28 rounded-2xl overflow-hidden border border-border bg-white flex items-center justify-center shrink-0 p-2">
+            {codigoPixLimpo ? (
+              <QRCodeSVG
+                value={codigoPixLimpo}
+                size={96}
+                level="M"
+                bgColor="#FFFFFF"
+                fgColor="#000000"
+              />
+            ) : (
+              <span className="text-[11px] text-ink-muted text-center px-1">
+                Sem código PIX
+              </span>
+            )}
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-ink mb-1">
-              Chave Pix
+          <div className="flex-1 w-full space-y-1.5">
+            <label className="block text-xs font-medium text-ink">
+              Código Chave Pix (Copia e Cola)
             </label>
-            <input
-              type="text"
+            <textarea
+              rows={3}
               required
               value={formulario.chavePix}
               onChange={(e) => handleChange("chavePix", e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-border bg-page/50 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Cole aqui o código PIX Copia e Cola gerado no app do seu banco (000201...)"
+              className="w-full px-3.5 py-2 rounded-xl border border-border bg-page/50 text-ink text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary resize-none"
             />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-ink mb-1">
-              Nome do favorecido / titular
-            </label>
-            <input
-              type="text"
-              required
-              value={formulario.nomeFavorecidoPix}
-              onChange={(e) =>
-                handleChange("nomeFavorecidoPix", e.target.value)
-              }
-              className="w-full px-3.5 py-2 rounded-xl border border-border bg-page/50 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-ink mb-1">
-              Instituição / Banco
-            </label>
-            <input
-              type="text"
-              required
-              value={formulario.bancoPix}
-              onChange={(e) => handleChange("bancoPix", e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-border bg-page/50 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-        </div>
-
-        {/* Imagem do QR Code Pix (Upload Local) */}
-        <div className="pt-2 border-t border-border/60">
-          <label className="block text-xs font-medium text-ink mb-2">
-            Imagem do QR Code (opcional)
-          </label>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <div className="w-24 h-24 rounded-2xl overflow-hidden border border-border bg-page flex items-center justify-center shrink-0">
-              {formulario.urlQrCodePix ? (
-                <img
-                  src={formulario.urlQrCodePix}
-                  alt="QR Code Pix"
-                  className="w-full h-full object-contain p-1"
-                />
-              ) : (
-                <span className="text-[11px] text-ink-muted text-center px-2">
-                  Sem QR Code
-                </span>
-              )}
-            </div>
-
-            <div className="flex-1 w-full space-y-2">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-accent-soft text-accent hover:bg-accent hover:text-white text-xs font-medium transition-colors cursor-pointer shrink-0">
-                  <Upload className="w-3.5 h-3.5" />
-                  {isUploadingQr ? "Enviando..." : "Anexar QR Code"}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    onChange={handleQrUpload}
-                    disabled={isUploadingQr}
-                    className="hidden"
-                  />
-                </label>
-
-                <input
-                  type="text"
-                  value={formulario.urlQrCodePix || ""}
-                  onChange={(e) => handleChange("urlQrCodePix", e.target.value)}
-                  placeholder="/uploads/pix-... ou URL externa"
-                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-page/50 text-ink text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-
-              <p className="text-[11px] text-ink-muted">
-                JPG, PNG, WEBP ou GIF (máx. 5 MB). Ao anexar um novo QR Code, o
-                anterior é substituído automaticamente no projeto.
-              </p>
-            </div>
+            <p className="text-[11px] text-ink-muted">
+              O QR Code ao lado é gerado automaticamente a partir deste código e
+              será exibido para os convidados na vitrine.
+            </p>
           </div>
         </div>
       </div>
@@ -445,7 +359,7 @@ export function TabAdminConfiguracao({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={isSaving || isUploadingQr || enviandoFotoCasal}
+          disabled={isSaving || enviandoFotoCasal}
           className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
         >
           <Save className="w-4 h-4" />

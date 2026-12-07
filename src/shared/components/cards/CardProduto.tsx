@@ -46,11 +46,11 @@ export function CardProduto({
 
   return (
     <article className="group bg-surface rounded-2xl border border-border overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col">
-      <div className="relative h-56 w-full bg-border/40 overflow-hidden">
+      <div className="relative aspect-[4/3] w-full bg-white border-b border-border/60 overflow-hidden">
         <img
           src={produto.urlImagem}
           alt={produto.titulo}
-          className={`w-full h-full object-cover transition-transform duration-300 ${
+          className={`w-full h-full object-contain p-3 transition-transform duration-300 ${
             isReserved && !isMine
               ? "opacity-45 grayscale"
               : "group-hover:scale-105"

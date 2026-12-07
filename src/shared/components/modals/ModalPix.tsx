@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X, Copy, Check, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { modalPixResource as resource } from "../../../core/resources/modal-pix.resource";
 import { AdminConfiguracao } from "../../../core/entities/admin-configuracao";
 
@@ -16,8 +17,10 @@ export function ModalPix({ isOpen, configuracao, onClose }: ModalPixProps) {
 
   if (!isOpen) return null;
 
+  const codigoPixLimpo = (configuracao.chavePix || "").trim();
+
   const manipularCopia = async () => {
-    await navigator.clipboard.writeText(configuracao.chavePix);
+    await navigator.clipboard.writeText(codigoPixLimpo);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
   };
@@ -44,23 +47,25 @@ export function ModalPix({ isOpen, configuracao, onClose }: ModalPixProps) {
           {resource.subtitulo}
         </p>
 
-        {configuracao.urlQrCodePix && (
-          <div className="my-5 p-3 bg-white border border-border rounded-2xl inline-block shadow-2xs">
-            <img
-              src={configuracao.urlQrCodePix}
-              alt="QR Code Pix"
-              className="w-44 h-44 object-contain"
+        {codigoPixLimpo && (
+          <div className="my-5 p-3.5 bg-white border border-border rounded-2xl inline-block shadow-2xs">
+            <QRCodeSVG
+              value={codigoPixLimpo}
+              size={184}
+              level="M"
+              bgColor="#FFFFFF"
+              fgColor="#000000"
             />
           </div>
         )}
 
-        <div className="bg-page/70 border border-border rounded-xl p-3 text-left mb-4">
+        <div className="bg-page/70 border border-border rounded-xl p-3 text-left">
           <span className="text-[11px] uppercase tracking-wider text-ink-muted font-medium">
-            {resource.rotuloChave} ({configuracao.tipoChavePix})
+            PIX Copia e Cola
           </span>
           <div className="flex items-center justify-between gap-2 mt-1">
             <code className="text-xs font-mono text-ink truncate">
-              {configuracao.chavePix}
+              {codigoPixLimpo}
             </code>
             <button
               onClick={manipularCopia}
@@ -79,21 +84,6 @@ export function ModalPix({ isOpen, configuracao, onClose }: ModalPixProps) {
               )}
             </button>
           </div>
-        </div>
-
-        <div className="text-xs text-ink-muted space-y-0.5">
-          <p>
-            <strong className="text-ink">
-              {resource.rotuloFavorecido}:
-            </strong>{" "}
-            {configuracao.nomeFavorecidoPix}
-          </p>
-          <p>
-            <strong className="text-ink">
-              {resource.rotuloBanco}:
-            </strong>{" "}
-            {configuracao.bancoPix}
-          </p>
         </div>
       </div>
     </div>

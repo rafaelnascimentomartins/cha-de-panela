@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -56,8 +57,21 @@ export default function Home() {
     setToastAviso,
   } = useVitrine();
 
+  const [mostrarPixFlutuante, setMostrarPixFlutuante] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setMostrarPixFlutuante(window.scrollY > 320);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const temPixConfigurado = Boolean((configuracao.chavePix || "").trim());
+
   return (
-    <main className="min-h-screen bg-page text-ink pb-24">
+    <main className="min-h-screen bg-page text-ink pb-28">
       {/* Barra superior do convidado */}
       <div className="max-w-5xl mx-auto px-6 pt-4 flex justify-end">
         {visitante ? (
@@ -104,7 +118,7 @@ export default function Home() {
           {configuracao.nomeCasal}
         </h1>
 
-        <p className="mt-3 text-ink-muted text-sm sm:text-base leading-relaxed">
+        <p className="mt-3 text-ink-muted max-w-2xl mx-auto leading-relaxed whitespace-pre-line">
           {configuracao.mensagemBoasVindas}
         </p>
 
@@ -134,16 +148,19 @@ export default function Home() {
           </a>
         </div>
 
-        {/* Botão de Presente via Pix */}
-        <div className="mt-4">
-          <button
-            onClick={() => setIsPixOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-soft text-accent hover:bg-accent hover:text-white text-xs font-medium transition-colors cursor-pointer"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            {modalPixResource.rotuloBotao}
-          </button>
-        </div>
+        {/* Botão de Presente via Pix em destaque no topo */}
+        {temPixConfigurado && (
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={() => setIsPixOpen(true)}
+              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-md hover:shadow-lg transition-all cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              {modalPixResource.rotuloBotao}
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Filtros, Ordenação e Lista de Presentes */}
@@ -275,6 +292,25 @@ export default function Home() {
           {siteResource.rodape.linkAdmin}
         </Link>
       </footer>
+
+      {/* Botão flutuante Presentear via Pix (aparece ao rolar a página) */}
+      {temPixConfigurado && (
+        <button
+          type="button"
+          onClick={() => setIsPixOpen(true)}
+          aria-label={modalPixResource.rotuloBotao}
+          className={`fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-semibold shadow-lg hover:shadow-xl ring-4 ring-surface transition-all duration-300 cursor-pointer ${
+            mostrarPixFlutuante
+              ? "translate-y-0 opacity-100"
+              : "translate-y-16 opacity-0 pointer-events-none"
+          }`}
+        >
+          <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+            <QrCode className="w-4 h-4" />
+          </span>
+          <span>{modalPixResource.rotuloBotaoFlutuante}</span>
+        </button>
+      )}
 
       {toastAviso && (
         <div

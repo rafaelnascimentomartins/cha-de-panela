@@ -226,11 +226,11 @@ export function ModalProdutoForm({
             </div>
 
             {urlImagem && (
-              <div className="mt-2 h-24 w-24 rounded-xl overflow-hidden border border-border bg-page">
+              <div className="mt-2 h-24 w-24 rounded-xl overflow-hidden border border-border bg-white p-1.5 flex items-center justify-center">
                 <img
                   src={urlImagem}
                   alt="Preview"
-                  className="w-full h-full object-cover"
+                  className="max-h-full max-w-full object-contain"
                 />
               </div>
             )}
